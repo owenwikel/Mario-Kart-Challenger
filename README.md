@@ -54,7 +54,7 @@ Run the JUnit tests (they use `student.TestCase`, so have the CS 2114 `student.j
 ### What changed from our specification?
 recordWinner throws IllegalStateException when no race is active. Section 6 required this, but the Section 5 table left it out.
 addPlayer and recordWinner also reject a null name.
-recordWinner ignores capitalization and extra spaces in the winner’s name.
+recordWinner ignores capitalization and extra spaces in the winner’s name, and the champion keeps the spelling used when they joined the line.
 
 **ChallengerControllerTest fix (Aryan):** `testInvalidWinner` expected `getChampion()` to be `null` after a bad winner was entered. But `startNextRace()` makes the first player in line the champion when the first race starts, so the champion is already "Alex". We changed the assertion to `assertEquals("Alex", model.getChampion())`. It still checks that a bad winner doesn't change the champion, and now all tests pass.
 
@@ -67,7 +67,7 @@ recordWinner ignores capitalization and extra spaces in the winner’s name.
 
 ### Deliverable 4: model side of the change (Owen)
 - **Classes the feature touched:** in the model, only `ChallengerModel` and `ChallengerModelTest`. This matched our D3 prediction: a new `streak` field set to 0 in the constructor, the streak update in `recordWinner`, and a new `getStreak()`. `Node`, `QueueInterface` and `LinkedQueue` did not change, and no `LinkedQueueTest` case had to change, so the feature did not leak into the queue.
-- **What surprised us:** where the streak update goes in `recordWinner` matters. It has to come after every check that can throw, so a bad winner never changes the streak. It also has to come before `champion = name`, or there is no old champion left to compare with.
+- **What surprised us:** where the streak update goes in `recordWinner` matters. It has to come after every check that can throw, so a bad winner never changes the streak. It also has to come before the champion is replaced, or there is no old champion left to compare with.
 - **Model/view line:** on the model side the change did not cross the line. The model only gained `getStreak()`, which returns an `int`. The view receives the champion's name and the count from the controller, never the model itself.
 - **What changed from the D3 plan:** `addPlayer` changed, even though D3 listed it under "should NOT change". This was not caused by the streak: `addPlayer` now enforces the name rules from our scope, which were already planned as a separate MVP fix in our D3 Next Steps.
 - **Tests:** `ChallengerModelTest` now has a normal case and a bad-input case for each new behavior:
@@ -100,7 +100,13 @@ recordWinner ignores capitalization and extra spaces in the winner’s name.
 - **New tests:** `ChallengerControllerTest.testRecordWinnerShowsStreak`, `testInvalidWinnerShowsNoStreak` and `testViewChampionShowsStreak`.
 - **Full game night by hand:** Preston ran `GameNightApp`, used all six menu options, and tried every bad-input case from the scope.
 
-All 66 tests pass.
+### Final build: model fixes (Owen)
+- **Clearer message:** when a champion exists but nobody is waiting, `startNextRace` now says "Nobody is waiting to challenge Alex." The first-race message stays the same, because there is no champion to name yet.
+- **Champion spelling:** `recordWinner` only uses the typed name to find the winner. It never stores it. If the champion wins, `champion` already holds the spelling from the line. If the challenger wins, `champion` takes the challenger's spelling from the line. So typing "jordan" keeps the champion as "Jordan".
+- **What surprised us:** the spelling fix broke two tests in other files. `ChallengerControllerTest.testRecordWinner` and `ChallengerViewTest.testFullGameNight` expected the lowercase name, so they had been checking the bug. Those expected names were updated.
+- **Tests:** `testStartNextRaceInvalid` now checks the new message. The new `testChampionSpelling` covers both branches: a challenger typed in lowercase wins, then the champion typed in uppercase defends.
+
+All 67 tests pass.
 
 ### Did the model really stand alone?
 Yes. ChallengerModel has no Scanner or System.out. ChallengerModelTest only uses the model.
@@ -111,17 +117,17 @@ The main thing we had to work out while building was how to write a singly linke
 
 ### What doesn't work yet?
 - **Bad input:** fixed in D4. `addPlayer` now rejects names longer than 20 characters and names with no letters, and leaves the line unchanged.
-- **Error wording:** not fixed yet. The code and `ChallengerModelTest` still use "You must have two racers to start the next race." The "Nobody is waiting to challenge Alex" message was planned but isn't in `startNextRace` yet.
+- **Error wording:** fixed in the final build. Next Race with a champion and nobody waiting now says "Nobody is waiting to challenge Alex."
 - **Win streak display:** done. After option 4 or 5 the menu prints, for example, "Alex has won 2 races in a row."
-- **Champion's name capitalization:** if the winner is typed as "alex", the champion is stored as "alex" instead of "Alex". The streak still counts correctly, because names are compared ignoring case, but the display uses the typed spelling.
+- **Champion's name capitalization:** fixed in the final build. Typing "alex" as the winner keeps the champion as "Alex", and `testChampionSpelling` checks this.
 - **Losers:** a player who loses leaves the game and has to use Add Player again. That is the MVP behavior. Automatic Rejoining is a stretch goal.
 
 ## Next Steps (Final Build)
 
 ### What is left for the final build?
 In the order we will do them:
-1. **Clearer "not enough players" message** (Owen): `startNextRace` says "Nobody is waiting to challenge Alex." when a champion exists, and `ChallengerModelTest` checks the new text.
-2. **Keep the champion's original spelling** (Owen): `recordWinner` stores the racer's name as it was entered in the line ("Alex"), not as typed for the winner ("alex"). Add a test.
+1. **Clearer "not enough players" message** (Owen, **done**): `startNextRace` says "Nobody is waiting to challenge Alex." when a champion exists, and `ChallengerModelTest` checks the new text.
+2. **Keep the champion's original spelling** (Owen, **done**): `recordWinner` stores the racer's name as it was entered in the line ("Alex"), not as typed for the winner ("alex"). `testChampionSpelling` checks it.
 3. **Automatic Rejoining** (Nishitha): after a winner is recorded, the model puts the loser at the back of the line with `line.enqueue(loser)`. Add model tests (the loser is at the back, the winner is not in the line, and nothing is re-added when `recordWinner` throws).
 4. **Show who rejoined** (Aryan, with Preston): once step 3 works, the view prints "Jordan rejoined the line." after a race. Preston passes the name in from the controller, and Aryan updates `testFullGameNight` and `testBadInputGameNight`.
 5. **Full game night by hand and a demo rehearsal** (Preston, with Aryan): run every menu option and every bad-input case from the scope, then time the demo below.
@@ -193,8 +199,8 @@ In the order we will do them:
 | `Node.java` | Nishitha Kancharla | wrote, reviewed, GenAI-assisted |
 | `LinkedQueue.java` | Nishitha Kancharla | wrote, reviewed, GenAI-assisted |
 | `LinkedQueueTest.java` | Nishitha Kancharla | wrote, reviewed, GenAI-assisted |
-| `ChallengerModel.java` | Owen Wikel | wrote, tested, GenAI-assisted, reviewed |
-| `ChallengerModelTest.java` | Owen Wikel | wrote, GenAI-assisted GenAI-assisted, reviewed, ran |
+| `ChallengerModel.java` | Owen Wikel | wrote, tested, GenAI-assisted, reviewed; final build: clearer "nobody waiting" message and champion spelling fix |
+| `ChallengerModelTest.java` | Owen Wikel | wrote, GenAI-assisted GenAI-assisted, reviewed, ran; final build: `testChampionSpelling` and the new message check |
 | `ChallengerView.java` | Aryan Patil | wrote with GenAI assistance (including D4 `showStreak`), reviewed, tested |
 | `ChallengerViewTest.java` | Aryan Patil | wrote with GenAI assistance (including D4 streak and new bad-input tests), reviewed, ran |
 | `ChallengerController.java` | Preston Moore | wrote, reviewed, GenAI-assisted; added the D4 `showStreak` calls in cases 4 and 5 |
