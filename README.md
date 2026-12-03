@@ -138,7 +138,7 @@ In the order we will do them:
 | Stretch goal | Decision |
 |---|---|
 | Win Streak Tracker | **Done** (our D4 change feature). |
-| Automatic Rejoining | **Committing** for the final build. It only adds one queue call in the model, and the view shows one extra line. |
+| Automatic Rejoining | **Done** for the final build. It only adds one queue call in the model, and the view shows one extra line. |
 | Leaderboard | **Dropping.** It needs win counts for every player and a ranking, which is a second data structure and a new menu option. |
 | Character Selection | **Dropping.** It is mostly display and doesn't add queue logic. |
 
