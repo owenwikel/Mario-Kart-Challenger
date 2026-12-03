@@ -1,11 +1,13 @@
+
 package mariokart;
+
 /**
  * Holds game state for Mario Kart Challenger: the waiting line,
  * the champion, the challenger, and whether a race is active.
- * Enforces all game rules.
+ * Enforces all game rules, including automatic rejoining.
  *
- * @author Owen Wikel (wikelog)
- * @version 2026.11.09
+ * @author Owen Wikel (wikelog), Nishitha Kancharla
+ * @version 2026.12.02
  */
 public class ChallengerModel {
     //~ Fields ................................................................
@@ -14,6 +16,7 @@ public class ChallengerModel {
     private String challenger;
     private boolean raceActive;
     private int streak;
+
     //~ Constructors ..........................................................
     /**
      * Creates a new model with an empty line, no champion,
@@ -26,7 +29,8 @@ public class ChallengerModel {
         streak = 0;
         line = new LinkedQueue<String>();
     }
-    //~Public  Methods ........................................................
+
+    //~ Public Methods ........................................................
     /**
      * Trims name and adds it to the back of the line.
      * @param name the name of the player being added.
@@ -68,16 +72,13 @@ public class ChallengerModel {
         }
         line.enqueue(name);
     }
-    
-    
-    
-    
+
     /**
-     * Starts a race and returns {champion, challenger},
+     * Starts a race and returns {champion, challenger}.
      * If there is no champion, the first two in line race.
      * @throws IllegalStateException if there is an active race or less than
      * 2 racers.
-     * @return an Array containing the champion and challenger.
+     * @return an array containing the champion and challenger.
      */
     public String[] startNextRace() throws IllegalStateException {
         if (raceActive) {
@@ -103,21 +104,23 @@ public class ChallengerModel {
         raceActive = true;
         return new String[]{this.champion, this.challenger};
     }
+
     /**
-     * Ends the race, makes the winner champion and returns their name.
+     * Ends the race, makes the winner champion, and automatically
+     * adds the loser to the back of the waiting line.
      * @param name the name of the winner.
      * @throws IllegalArgumentException if user records winner as
      * non-participant.
      * @return the name of the winner.
      * @throws IllegalStateException if no race is active.
      */
-    public String recordWinner(String name) throws IllegalArgumentException, 
-    IllegalStateException {
+    public String recordWinner(String name) throws IllegalArgumentException,
+        IllegalStateException {
         if (!raceActive) {
             throw new IllegalStateException("You must race before declaring"
                 + " a winner");
         }
-        if(name == null) {
+        if (name == null) {
             throw new IllegalArgumentException("Winner must have participated"
                 + " in the recent race");
         }
@@ -127,26 +130,34 @@ public class ChallengerModel {
             throw new IllegalArgumentException("Winner must have participated"
                 + " in the recent race");
         }
-        raceActive = false;
+
+        String loser;
+
         if (name.equalsIgnoreCase(champion)) {
+            loser = challenger;
             streak++;
         }
         else {
+            loser = champion;
+            champion = challenger;
             streak = 1;
         }
-        champion = name;
+
+        line.enqueue(loser);
+        raceActive = false;
         challenger = null;
-        return name;
+
+        return champion;
     }
-    
+
     /**
-     * Returns the current champion. 
+     * Returns the current champion.
      * @return the champion.
      */
     public String getChampion() {
         return this.champion;
     }
-    
+
     /**
      * Returns how many races in a row the current champion has won.
      * @return the win streak.
@@ -154,10 +165,10 @@ public class ChallengerModel {
     public int getStreak() {
         return this.streak;
     }
-    
+
     /**
      * Returns the waiting players in order.
-     * @return the queue in an Array of strings.
+     * @return the queue in an array of strings.
      */
     public String[] getLine() {
         Object[] o = this.line.toArray();
@@ -167,6 +178,4 @@ public class ChallengerModel {
         }
         return s;
     }
-
-
 }

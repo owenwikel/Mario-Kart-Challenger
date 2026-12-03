@@ -1,3 +1,4 @@
+
 package mariokart;
 
 import student.TestCase;
@@ -5,8 +6,8 @@ import student.TestCase;
 /**
  * Tests every method and rule in ChallengerModel.
  *
- * @author Owen Wikel
- * @version 2026.11.18
+ * @author Owen Wikel, Nishitha Kancharla
+ * @version 2026.12.02
  */
 public class ChallengerModelTest extends TestCase {
     //~ Fields ................................................................
@@ -41,6 +42,7 @@ public class ChallengerModelTest extends TestCase {
     public void testAddPlayerInvalid() {
         model.addPlayer("Alex");
         Exception thrown = null;
+
         try {
             model.addPlayer(null);
         }
@@ -75,6 +77,7 @@ public class ChallengerModelTest extends TestCase {
      */
     public void testAddPlayerNameRules() {
         Exception thrown = null;
+
         try {
             model.addPlayer("abcdefghijklmnopqrstu");
         }
@@ -101,6 +104,7 @@ public class ChallengerModelTest extends TestCase {
         model.addPlayer("Alex");
         model.addPlayer("Jordan");
         model.startNextRace();
+
         Exception thrown = null;
         try {
             model.addPlayer("jordan");
@@ -122,12 +126,13 @@ public class ChallengerModelTest extends TestCase {
 
     /**
      * Tests a full game night: first race, a new champion, then the
-     * next challenger comes from the line.
+     * next challenger comes from the line while the loser rejoins.
      */
     public void testStartNextRace() {
         model.addPlayer("Alex");
         model.addPlayer("Jordan");
         model.addPlayer("Sam");
+
         String[] race = model.startNextRace();
         assertEquals("Alex", race[0]);
         assertEquals("Jordan", race[1]);
@@ -138,15 +143,17 @@ public class ChallengerModelTest extends TestCase {
         race = model.startNextRace();
         assertEquals("Jordan", race[0]);
         assertEquals("Sam", race[1]);
-        assertEquals(0, model.getLine().length);
+        assertEquals(1, model.getLine().length);
+        assertEquals("Alex", model.getLine()[0]);
     }
 
     /**
-     * Tests startNextRace rejects a second race, too few players,
-     * and an empty line, and names the champion in the message.
+     * Tests startNextRace rejects too few players and starting
+     * another race during an active race.
      */
     public void testStartNextRaceInvalid() {
         model.addPlayer("Alex");
+
         Exception thrown = null;
         try {
             model.startNextRace();
@@ -159,6 +166,7 @@ public class ChallengerModelTest extends TestCase {
 
         model.addPlayer("Jordan");
         model.startNextRace();
+
         thrown = null;
         try {
             model.startNextRace();
@@ -169,16 +177,13 @@ public class ChallengerModelTest extends TestCase {
         assertNotNull(thrown);
 
         model.recordWinner("Alex");
-        thrown = null;
-        try {
-            model.startNextRace();
-        }
-        catch (Exception e) {
-            thrown = e;
-        }
-        assertNotNull(thrown);
-        assertEquals("You must have two racers to start the next race.",
-            thrown.getMessage());
+
+        assertEquals(1, model.getLine().length);
+        assertEquals("Jordan", model.getLine()[0]);
+
+        String[] race = model.startNextRace();
+        assertEquals("Alex", race[0]);
+        assertEquals("Jordan", race[1]);
     }
 
     /**
@@ -186,6 +191,7 @@ public class ChallengerModelTest extends TestCase {
      */
     public void testRecordWinner() {
         assertNull(model.getChampion());
+
         Exception thrown = null;
         try {
             model.recordWinner("Alex");
@@ -198,6 +204,7 @@ public class ChallengerModelTest extends TestCase {
         model.addPlayer("Alex");
         model.addPlayer("Jordan");
         model.startNextRace();
+
         thrown = null;
         try {
             model.recordWinner(null);
@@ -228,9 +235,11 @@ public class ChallengerModelTest extends TestCase {
         model.addPlayer("Alex");
         model.addPlayer("Jordan");
         model.addPlayer("Sam");
+
         model.startNextRace();
         model.recordWinner("Jordan");
         assertEquals(1, model.getStreak());
+
         model.startNextRace();
         model.recordWinner("Jordan");
         assertEquals(2, model.getStreak());
@@ -241,6 +250,7 @@ public class ChallengerModelTest extends TestCase {
      */
     public void testStreakInvalid() {
         Exception thrown = null;
+
         try {
             model.recordWinner("Alex");
         }
@@ -249,5 +259,154 @@ public class ChallengerModelTest extends TestCase {
         }
         assertNotNull(thrown);
         assertEquals(0, model.getStreak());
+    }
+
+    /**
+     * Tests automatic rejoining when the champion wins.
+     */
+    public void testRejoinChallengerLoses() {
+        model.addPlayer("Alex");
+        model.addPlayer("Jordan");
+        model.addPlayer("Sam");
+        model.addPlayer("Taylor");
+
+        model.startNextRace();
+        model.recordWinner("Alex");
+
+        String[] line = model.getLine();
+
+        assertEquals("Alex", model.getChampion());
+        assertEquals(3, line.length);
+        assertEquals("Sam", line[0]);
+        assertEquals("Taylor", line[1]);
+        assertEquals("Jordan", line[2]);
+        assertEquals(1, model.getStreak());
+    }
+
+    /**
+     * Tests automatic rejoining when the challenger wins.
+     */
+    public void testRejoinChampionLoses() {
+        model.addPlayer("Alex");
+        model.addPlayer("Jordan");
+        model.addPlayer("Sam");
+        model.addPlayer("Taylor");
+
+        model.startNextRace();
+        model.recordWinner("Jordan");
+
+        String[] line = model.getLine();
+
+        assertEquals("Jordan", model.getChampion());
+        assertEquals(3, line.length);
+        assertEquals("Sam", line[0]);
+        assertEquals("Taylor", line[1]);
+        assertEquals("Alex", line[2]);
+        assertEquals(1, model.getStreak());
+    }
+
+    /**
+     * Tests automatic rejoining when nobody else is waiting.
+     */
+    public void testRejoinEmptyLine() {
+        model.addPlayer("Alex");
+        model.addPlayer("Jordan");
+
+        model.startNextRace();
+        assertEquals(0, model.getLine().length);
+
+        model.recordWinner("Alex");
+
+        assertEquals(1, model.getLine().length);
+        assertEquals("Jordan", model.getLine()[0]);
+
+        String[] race = model.startNextRace();
+
+        assertEquals("Alex", race[0]);
+        assertEquals("Jordan", race[1]);
+        assertEquals(0, model.getLine().length);
+    }
+
+    /**
+     * Tests that invalid race results do not add anyone
+     * to the waiting line.
+     */
+    public void testRejoinInvalidWinner() {
+        model.addPlayer("Alex");
+        model.addPlayer("Jordan");
+        model.addPlayer("Sam");
+
+        model.startNextRace();
+
+        Exception thrown = null;
+        try {
+            model.recordWinner("Sam");
+        }
+        catch (IllegalArgumentException e) {
+            thrown = e;
+        }
+
+        assertNotNull(thrown);
+        assertEquals("Alex", model.getChampion());
+        assertEquals(1, model.getLine().length);
+        assertEquals("Sam", model.getLine()[0]);
+        assertEquals(0, model.getStreak());
+
+        thrown = null;
+        try {
+            model.recordWinner(null);
+        }
+        catch (IllegalArgumentException e) {
+            thrown = e;
+        }
+
+        assertNotNull(thrown);
+        assertEquals(1, model.getLine().length);
+        assertEquals("Sam", model.getLine()[0]);
+        assertEquals(0, model.getStreak());
+
+        model.recordWinner("Alex");
+
+        assertEquals(2, model.getLine().length);
+        assertEquals("Sam", model.getLine()[0]);
+        assertEquals("Jordan", model.getLine()[1]);
+
+        thrown = null;
+        try {
+            model.recordWinner("Alex");
+        }
+        catch (IllegalStateException e) {
+            thrown = e;
+        }
+
+        assertNotNull(thrown);
+        assertEquals(2, model.getLine().length);
+        assertEquals("Sam", model.getLine()[0]);
+        assertEquals("Jordan", model.getLine()[1]);
+        assertEquals(1, model.getStreak());
+    }
+
+    /**
+     * Tests that automatic rejoining preserves the players'
+     * original names regardless of how the winner is entered.
+     */
+    public void testRejoinOriginalNames() {
+        model.addPlayer("Alex");
+        model.addPlayer("Jordan");
+
+        model.startNextRace();
+
+        assertEquals("Jordan", model.recordWinner("  jOrDaN  "));
+        assertEquals("Jordan", model.getChampion());
+        assertEquals(1, model.getLine().length);
+        assertEquals("Alex", model.getLine()[0]);
+
+        model.startNextRace();
+
+        assertEquals("Jordan", model.recordWinner("JORDAN"));
+        assertEquals("Jordan", model.getChampion());
+        assertEquals(1, model.getLine().length);
+        assertEquals("Alex", model.getLine()[0]);
+        assertEquals(2, model.getStreak());
     }
 }
